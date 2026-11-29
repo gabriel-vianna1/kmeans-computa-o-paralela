@@ -1,0 +1,226 @@
+COMO RODAR O TRABALHO DO ZERO (passo a passo para iniciante)
+==============================================================
+
+O que será feito:
+  - Em UM computador (Windows ou Mac): rodar a versão sequencial e a OpenMP
+    (1, 2, 4, 8, 16 e 32 threads).
+  - No GOOGLE COLAB (GPU T4): rodar a sequencial de novo e a CUDA.
+  - Colar os tempos nos cabeçalhos dos .c/.cu e no readme.txt.
+
+IMPORTANTE: speedup só se calcula entre execuções NA MESMA MÁQUINA.
+  Speedup OpenMP = T_seq(seu computador) / T_omp(seu computador)
+  Speedup CUDA   = T_seq(Colab)          / T_cuda(Colab)
+
+AVISO PARA AS MEDIÇÕES (vale para Windows e Mac):
+  - Deixe o computador NA TOMADA (e em modo desempenho, se houver essa opção).
+  - FECHE os outros programas (navegador, Teams, Spotify, etc.) antes de medir.
+  - Não use o computador enquanto o script roda: isso estraga os tempos.
+
+Siga a PARTE 1 (Windows) OU a PARTE 2 (Mac) e depois as partes 3 a 7, que são comuns.
+
+
+=====================================================================
+PARTE 1 — WINDOWS: do zero até compilar
+=====================================================================
+Escolha UMA das opções.
+
+OPÇÃO A (recomendada): WSL com Ubuntu
+  1. Abra o PowerShell como administrador e rode:   wsl --install
+  2. Reinicie o PC e abra o "Ubuntu" no menu Iniciar (crie usuário e senha).
+  3. No terminal do Ubuntu:
+         sudo apt update
+         sudo apt install build-essential wget unzip
+         gcc --version        (deve mostrar a versão)
+  4. Copie a pasta do projeto para dentro do Linux (a leitura em /mnt/c é lenta;
+     isso não afeta o tempo do K-means, só a leitura do arquivo):
+         cp -r /mnt/c/Users/<seu_usuario>/<caminho>/kmeans-computa-o-paralela ~/kmeans
+         cd ~/kmeans
+  5. Anote a CPU e os núcleos (vai no readme e nos cabeçalhos):
+         lscpu          (veja "Model name", "CPU(s)" e "Core(s) per socket")
+         nproc          (número de núcleos lógicos)
+  6. Baixe a base (Parte 3, comandos com wget) e compile (Parte 4).
+
+OPÇÃO B: MSYS2 (gcc nativo no Windows, sem WSL)
+  1. Instale o MSYS2 (https://www.msys2.org).
+  2. Abra o terminal "MSYS2 UCRT64" e rode:
+         pacman -S mingw-w64-ucrt-x86_64-gcc make unzip wget
+         gcc --version
+  3. Vá até a pasta do projeto, por exemplo:
+         cd /c/Users/<seu_usuario>/<caminho>/kmeans-computa-o-paralela
+  4. Anote a CPU e os núcleos:
+         nproc
+         wmic cpu get name      (ou: echo $PROCESSOR_IDENTIFIER)
+  5. Dentro do terminal MSYS2 os comandos são os mesmos do Linux, inclusive
+     make e run_omp.sh. Se preferir o CMD do Windows, use o run_omp.bat (precisa do
+     gcc no PATH: adicione C:\msys64\ucrt64\bin ao PATH do Windows).
+  Não use o Visual Studio (MSVC): ele só suporta OpenMP 2.0.
+
+
+=====================================================================
+PARTE 2 — MAC: do zero até compilar
+=====================================================================
+O compilador padrão do Mac (clang da Apple) NÃO tem OpenMP. Por isso usamos o gcc
+do Homebrew. Todos os comandos abaixo são no aplicativo "Terminal".
+
+  1. Instale as ferramentas de linha de comando da Apple (traz make, unzip, curl):
+         xcode-select --install
+     (clique em "Instalar" na janela que abrir e espere terminar)
+  2. Instale o Homebrew (https://brew.sh). Cole no Terminal o comando que está
+     na primeira página do site e siga as instruções finais que ele mostrar
+     (normalmente 2 linhas para colocar o brew no PATH). Confira com:  brew --version
+  3. Instale o gcc:
+         brew install gcc
+  4. Descubra o NOME do gcc instalado. Ele se chama gcc-NN (ex.: gcc-15):
+         ls $(brew --prefix)/bin/gcc-*
+     Use o número mais alto que aparecer (ignore nomes como gcc-ar, gcc-nm,
+     gcc-ranlib). Confira com (trocando 15 pelo seu número):
+         gcc-15 --version
+     Daqui para frente, onde estiver gcc-15, escreva o SEU número.
+     Atenção: o comando "gcc" sozinho no Mac é o clang disfarçado e NÃO serve.
+  5. Anote o processador (vai no readme e nos cabeçalhos):
+         sysctl -n machdep.cpu.brand_string
+         sysctl -n hw.ncpu
+     Em Mac com chip Apple (M1, M2, M3...), anote também os núcleos de desempenho
+     e de eficiência:
+         sysctl hw.perflevel0.physicalcpu hw.perflevel1.physicalcpu
+     (perflevel0 = núcleos de desempenho, perflevel1 = núcleos de eficiência)
+  6. Vá para a pasta do projeto:
+         cd ~/caminho/para/kmeans-computa-o-paralela
+  7. Baixe a base (Parte 3, comandos com curl) e compile (Parte 4, com CC=gcc-15).
+
+
+=====================================================================
+PARTE 3 — BAIXAR A BASE DE DADOS (US Census 1990)
+=====================================================================
+Dentro da pasta do projeto. Precisa de ~600 MB livres em disco e ~1 GB de RAM livre.
+A base NÃO vai na entrega.
+
+  Linux / WSL / MSYS2:
+     mkdir -p dados && cd dados
+     wget https://archive.ics.uci.edu/static/public/116/us+census+data+1990.zip
+     unzip us+census+data+1990.zip
+     head -2 USCensus1990.data.txt     (conferir cabeçalho e 1ª linha)
+     wc -l USCensus1990.data.txt       (deve dar 2458286)
+     cd ..
+
+  Mac (sem wget, usa curl):
+     mkdir -p dados && cd dados
+     curl -L -O https://archive.ics.uci.edu/static/public/116/us+census+data+1990.zip
+     unzip us+census+data+1990.zip
+     head -2 USCensus1990.data.txt
+     wc -l USCensus1990.data.txt       (deve dar 2458286)
+     cd ..
+
+  Em qualquer sistema, se o comando falhar: baixe pelo navegador e descompacte o
+  zip dentro da pasta dados/.
+
+
+=====================================================================
+PARTE 4 — COMPILAR E TESTE RÁPIDO
+=====================================================================
+  Windows (WSL ou MSYS2):
+     make seq
+     make omp
+  Mac (trocando gcc-15 pelo seu):
+     make seq CC=gcc-15
+     make omp CC=gcc-15
+  Sem make (qualquer sistema):
+     gcc -O3 -Wall -fopenmp -o kmeans_seq kmeans_seq.c -lm
+     gcc -O3 -Wall -fopenmp -o kmeans_omp kmeans_omp.c -lm
+     (no Mac, troque "gcc" por "gcc-15")
+
+  Teste rápido (o 4º número, 100000, é o máximo de pontos lidos):
+     ./kmeans_seq dados/USCensus1990.data.txt 20 10 100000
+     OMP_NUM_THREADS=4 ./kmeans_omp dados/USCensus1990.data.txt 20 10 100000
+  Os dois devem imprimir o MESMO "SSE final" (ou quase) e as mesmas contagens
+  por cluster.
+
+
+=====================================================================
+PARTE 5 — MEDIÇÃO COMPLETA DO OPENMP (1 a 32 threads)
+=====================================================================
+Lembre: computador na tomada e outros programas fechados.
+
+  Linux / WSL / MSYS2 / Mac:
+     ./run_omp.sh dados/USCensus1990.data.txt
+  (No Mac, compile antes com CC=gcc-15 como na Parte 4: o script usa os
+   executáveis kmeans_seq e kmeans_omp que já estiverem compilados.)
+  Se aparecer "Permission denied":  chmod +x run_omp.sh
+
+  Windows sem WSL (CMD, com o gcc no PATH):
+     run_omp.bat dados\USCensus1990.data.txt
+
+O script roda a sequencial e a OpenMP com 1, 2, 4, 8, 16 e 32 threads, 3 vezes
+cada, e mostra a média e o speedup. Leva vários minutos.
+
+  - Se a sequencial levar MENOS de 10 s, aumente K ou as iterações, por exemplo:
+        ./run_omp.sh dados/USCensus1990.data.txt 32 50
+    e use os mesmos valores no Colab. Anote o valor final no readme.
+  - Se o computador tiver menos de 32 núcleos lógicos, 16 e 32 threads ainda rodam
+    (oversubscription): o ganho estabiliza ou cai. Isso é esperado; explique no readme.
+
+Resultados: resultados/resultados_omp.txt (resumo; no .bat: resultados_omp_win.txt)
+e resultados/saida_bruta.txt (saída completa de cada execução).
+
+
+=====================================================================
+PARTE 6 — GOOGLE COLAB (CUDA)
+=====================================================================
+  1. Abra https://colab.research.google.com e envie o arquivo kmeans_colab.ipynb
+     (Arquivo -> Fazer upload de notebook).
+  2. Ligue a GPU: Ambiente de execução -> Alterar o tipo de ambiente de execução
+     -> Acelerador de hardware: GPU T4. Salvar. Confira com !nvidia-smi.
+  3. Rode as células em ordem. Na célula 2, envie kmeans_seq.c e kmeans_cuda.cu.
+  4. A célula 3 baixa a base direto da UCI (não precisa subir nada).
+  5. A célula 4 compila com:  nvcc -O3 -arch=sm_75 -o kmeans_cuda kmeans_cuda.cu
+  6. A célula 6 roda a sequencial e a CUDA 3 vezes cada. Anote os "Tempo kmeans".
+  7. A célula 7 baixa resultados_colab.txt. Salve-o na pasta resultados/.
+  Use os MESMOS K e iterações que usou no outro computador.
+  Cuidado: a sessão pode cair; copie os números logo depois de cada execução.
+  Anote também a saída de !nvcc --version e !lscpu (para o readme).
+
+
+=====================================================================
+PARTE 7 — ONDE COLAR OS TEMPOS
+=====================================================================
+  - Cabeçalho (comentário no topo) de kmeans_seq.c, kmeans_omp.c e kmeans_cuda.cu:
+    troque cada XX.XX pelo tempo médio, preencha os speedups e a máquina.
+  - readme.txt: seção 3 (ambiente de teste: sistema, CPU, núcleos, compilador e
+    versão) e seção 6 (tabela de tempos e speedups, e a análise).
+
+
+=====================================================================
+PROBLEMAS COMUNS
+=====================================================================
+  "clang: error: unsupported option '-fopenmp'" (Mac)
+      Você usou o compilador da Apple (clang), que não tem OpenMP. Instale o gcc
+      (brew install gcc) e compile com o nome dele, por exemplo:
+         make omp CC=gcc-15
+      (descubra o nome com: ls $(brew --prefix)/bin/gcc-*). Também aparece se rodar
+      "make" sem CC=..., porque no Mac o "gcc" é o clang.
+  "make: command not found"
+      WSL: sudo apt install build-essential.  MSYS2: pacman -S make.
+      Mac: xcode-select --install.  Ou compile direto com os comandos gcc da Parte 4.
+  "gcc: command not found"  -> instale o gcc (Parte 1 ou 2).
+  "wget: command not found" (Mac) -> use curl -L -O (Parte 3).
+  "Erro: nao consegui abrir 'dados/USCensus1990.data.txt'"
+      Confira se está na pasta do projeto e se o arquivo foi descompactado em dados/.
+      O nome diferencia maiúsculas/minúsculas no Linux.
+  "Sem memoria" / processo "Killed"
+      Faltou RAM (a base ocupa ~670 MB). Feche programas. No WSL, aumente a memória
+      no arquivo C:\Users\<usuario>\.wslconfig  ([wsl2] memory=4GB) e rode
+      "wsl --shutdown". Para testar, use o 4º argumento (n_pontos_max).
+  Leitura do arquivo muito lenta (WSL)
+      Os arquivos estão em /mnt/c. Copie projeto e base para ~/kmeans.
+      (Isso não afeta o "Tempo kmeans", só a leitura.)
+  Colab: "GPU indisponível" / nvidia-smi falha
+      Confira se escolheu GPU T4. Na versão grátis, tente de novo mais tarde.
+  Colab: erro "no kernel image is available"
+      A GPU sorteada não é a T4. Troque o -arch=sm_75 pelo valor da sua GPU
+      (A100: sm_80; L4: sm_89) na célula de compilação.
+  Speedup do OpenMP baixo
+      Confira: computador na tomada, outros programas fechados, valor do nproc
+      (ou hw.ncpu no Mac).
+  SSE diferente entre as versões
+      Diferenças relativas < 1e-3 são normais (ordem das somas em ponto flutuante).
+      Diferenças maiores indicam bug: repita o teste rápido (Parte 4).

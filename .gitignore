@@ -4,3 +4,13 @@
 *.ptx
 *.cubin
 *.fatbin
+
+# Projeto K-means
+dados/
+kmeans_seq
+kmeans_omp
+kmeans_cuda
+*.exe
+resultados/*.txt
+
+CLAUDE.md
