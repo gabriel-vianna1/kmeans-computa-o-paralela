@@ -25,20 +25,19 @@ nenhum além de pular o cabeçalho e o caseid. Download:
       (no Mac, sem wget: curl -L -O https://archive.ics.uci.edu/static/public/116/us+census+data+1990.zip)
   unzip us+census+data+1990.zip
 A base não acompanha a entrega (~345 MB).
-Parâmetros usados: K = 20, 50 iterações [ajuste aqui se tiver mudado: XX].
+Parâmetros usados: K = 20, 50 iterações.
 
 3. AMBIENTE DE TESTE
 --------------------
 Sequencial e OpenMP (mesma máquina):
-  Sistema operacional ...... <Windows (WSL ou MSYS2) / macOS / Linux, versão>
-  CPU ...................... <modelo>
-  Núcleos / threads ........ <núcleos físicos / núcleos lógicos>
-                             (Mac com chip Apple: núcleos de desempenho + de eficiência)
-  Compilador e versão ...... <gcc ou gcc-NN, saída de gcc --version>
+  Sistema operacional ...... macOS 27.2.1
+  CPU ...................... Apple M5
+  Núcleos / threads ........ 10 núcleos (4 de desempenho + 6 de eficiência)
+  Compilador e versão ...... gcc-16 (Homebrew GCC 16.2.0) 16.2.0
 CUDA e sequencial de comparação (Google Colab):
-  GPU ...................... Tesla T4 (sm_75)
-  CUDA (nvcc) .............. <versão, saída de nvcc --version>
-  CPU do Colab ............. <modelo, saída de lscpu>
+  GPU ...................... Tesla T4 (sm_75, 15360 MiB)
+  CUDA (nvcc) .............. CUDA 13.0 (release 13.0, V13.0.88)
+  CPU do Colab ............. Intel(R) Xeon(R) CPU @ 2.00GHz (2 núcleos lógicos)
 
 4. COMO COMPILAR E EXECUTAR
 ---------------------------
@@ -85,28 +84,36 @@ CUDA (kmeans_cuda.cu): pontos copiados para a GPU uma única vez.
 
 6. TEMPOS E SPEEDUP (média de 3 execuções, só o laço do K-means)
 ----------------------------------------------------------------
-Máquina CPU (seu PC):
+Máquina CPU (Apple M5):
   Versão              Tempo (s)   Speedup vs sequencial
-  Sequencial          XX.XX       1.00
-  OpenMP  1 thread    XX.XX       X.XX
-  OpenMP  2 threads   XX.XX       X.XX
-  OpenMP  4 threads   XX.XX       X.XX
-  OpenMP  8 threads   XX.XX       X.XX
-  OpenMP 16 threads   XX.XX       X.XX
-  OpenMP 32 threads   XX.XX       X.XX
+  Sequencial           34.68       1.00
+  OpenMP  1 thread     35.00       0.99
+  OpenMP  2 threads    17.81       1.95
+  OpenMP  4 threads    10.34       3.35
+  OpenMP  8 threads     8.30       4.18
+  OpenMP 16 threads     7.16       4.84
+  OpenMP 32 threads     6.61       5.25
 Colab (GPU T4):
-  Sequencial (Colab)  XX.XX       1.00
-  CUDA                XX.XX       X.XX   (total com cópias: XX.XX s)
+  Sequencial (Colab)  172.38       1.00
+  CUDA                  5.65      30.51   (total com cópias: 5.89 s)
 
-Análise (preencher com os números medidos):
-  - O ganho cresce com o número de threads enquanto houver núcleos físicos livres.
-    Ele não é linear: parte do trabalho é sequencial (divisão dos centróides,
-    junção dos vetores locais, criação das threads a cada iteração), o que limita
-    o speedup pela Lei de Amdahl, e a memória é compartilhada entre os núcleos.
-  - Com mais threads do que núcleos lógicos (oversubscription, ex.: 16/32 threads
-    em CPU com menos núcleos) o ganho estabiliza ou cai.
-  - Em CUDA, os pontos são copiados uma vez e a cópia é amortizada pelas 50
-    iterações; por isso o "tempo total" fica próximo do tempo do laço.
+Análise:
+  - Com 1 thread OpenMP (35.00 s vs 34.68 s, speedup 0.99), há um leve overhead
+    da região paralela e da alocação/junção dos vetores locais a cada iteração.
+  - De 1 a 4 threads o ganho escala bem nos 4 núcleos de desempenho (P-cores) do
+    Apple M5, chegando a 3.35x em 10.34 s. O speedup não é linear devido à Lei
+    de Amdahl (divisão sequencial dos centróides, junção em critical, criação de
+    threads por iteração) e à largura de banda de memória compartilhada.
+  - Em 8, 16 e 32 threads (4.18x, 4.84x e 5.25x), o ganho continua subindo mesmo
+    acima dos 10 núcleos físicos do M5 (4 P-cores + 6 E-cores): com 8 threads e
+    schedule(static), 2 E-cores ficam ociosos e os P-cores esperam pelos E-cores
+    na barreira; com 16 e 32 threads todos os 10 núcleos trabalham e as fatias
+    menores equilibram melhor a carga entre núcleos assimétricos.
+  - Em CUDA (5.65 s vs 172.38 s na CPU do Colab, speedup 30.51x), os pontos são
+    copiados uma única vez para a GPU; o overhead total de cópias host<->device
+    foi de apenas 0.24 s (5.89 s no total), bem amortizado pelas 50 iterações.
+  - Corretude: todas as execuções (sequencial, OpenMP e CUDA) atingiram
+    exatamente o mesmo SSE final (2.076904e+08) e as mesmas contagens por cluster.
 
 7. PREPARAÇÃO PARA A ENTREVISTA (perguntas prováveis)
 -----------------------------------------------------

@@ -1,17 +1,17 @@
 /*
  * K-means — versão CUDA
  * Base: US Census 1990 (N=2458285, D=68), K=20, 50 iterações
- * Máquina CPU: <modelo, núcleos/threads>   GPU: Tesla T4 (Colab)
+ * Máquina CPU: Apple M5, 10 núcleos (4P + 6E)   GPU: Tesla T4 (Colab)
  *
  * Tempos (laço do K-means, média de 3 execuções):
- *   Sequencial ........ XX.XX s
- *   OpenMP  1 thread .. XX.XX s  (speedup X.XX)
- *   OpenMP  2 threads . XX.XX s  (speedup X.XX)
- *   OpenMP  4 threads . XX.XX s  (speedup X.XX)
- *   OpenMP  8 threads . XX.XX s  (speedup X.XX)
- *   OpenMP 16 threads . XX.XX s  (speedup X.XX)
- *   OpenMP 32 threads . XX.XX s  (speedup X.XX)
- *   CUDA (T4) ......... XX.XX s  (speedup X.XX vs seq no Colab: XX.XX s)
+ *   Sequencial ........ 34.68 s
+ *   OpenMP  1 thread .. 35.00 s  (speedup 0.99)
+ *   OpenMP  2 threads . 17.81 s  (speedup 1.95)
+ *   OpenMP  4 threads . 10.34 s  (speedup 3.35)
+ *   OpenMP  8 threads .  8.30 s  (speedup 4.18)
+ *   OpenMP 16 threads .  7.16 s  (speedup 4.84)
+ *   OpenMP 32 threads .  6.61 s  (speedup 5.25)
+ *   CUDA (T4) .........  5.65 s  (speedup 30.51 vs seq no Colab: 172.38 s)
  *
  * Uso: ./kmeans_cuda <arquivo> <K> <max_iter> [n_pontos_max]
  * Compilar: nvcc -O3 -arch=sm_75 -o kmeans_cuda kmeans_cuda.cu
